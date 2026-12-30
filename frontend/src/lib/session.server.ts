@@ -46,18 +46,22 @@ const SESSION_AAD = textEncoder.encode(SESSION_COOKIE_NAME);
 const SESSION_HKDF_SALT = textEncoder.encode("neust-epms-session-salt-v1");
 const SESSION_HKDF_INFO = textEncoder.encode("neust-epms-session-aes-gcm-v1");
 
-// Fail fast in production: a predictable session secret would make
-// every session cookie forgeable.
-const sessionSecret = process.env.SESSION_SECRET;
+function getActiveSessionSecret(): string {
+	// Read lazily inside request scope so Cloudflare Workers bindings/secrets
+	// populated on process.env are always visible, while still failing fast in
+	// production if SESSION_SECRET is missing.
+	const sessionSecret = process.env.SESSION_SECRET;
 
-if (!sessionSecret && process.env.NODE_ENV === "production") {
-	throw new Error(
-		"SESSION_SECRET environment variable must be set in production",
+	if (!sessionSecret && process.env.NODE_ENV === "production") {
+		throw new Error(
+			"SESSION_SECRET environment variable must be set in production",
+		);
+	}
+
+	return (
+		sessionSecret ?? "at-least-32-characters-long-secret-for-dev-only!"
 	);
 }
-
-const activeSessionSecret =
-	sessionSecret ?? "at-least-32-characters-long-secret-for-dev-only!";
 
 const derivedKeyCache = new Map<string, Promise<CryptoKey>>();
 
@@ -189,9 +193,10 @@ function getSessionCookieOptions() {
  * - 7 day expiry (enforced both in cookie maxAge and inside encrypted payload)
  */
 export async function getAppSession(): Promise<AppSession> {
+	const secret = getActiveSessionSecret();
 	const rawCookie = getCookie(SESSION_COOKIE_NAME);
 	let currentData: SessionData = rawCookie
-		? await unsealSessionData(rawCookie, activeSessionSecret)
+		? await unsealSessionData(rawCookie, secret)
 		: {};
 
 	const session: AppSession = {
@@ -201,7 +206,7 @@ export async function getAppSession(): Promise<AppSession> {
 		async update(patch) {
 			const next = typeof patch === "function" ? patch(currentData) : patch;
 			currentData = { ...currentData, ...next };
-			const sealed = await sealSessionData(currentData, activeSessionSecret);
+			const sealed = await sealSessionData(currentData, secret);
 			setCookie(SESSION_COOKIE_NAME, sealed, getSessionCookieOptions());
 			return session;
 		},
