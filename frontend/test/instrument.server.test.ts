@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+// @ts-expect-error -- untyped ESM instrumentation module
 import { scrubSentryEvent } from "../instrument.server.mjs";
 
 describe("scrubSentryEvent", () => {

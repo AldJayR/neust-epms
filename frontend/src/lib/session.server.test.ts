@@ -1,15 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-	session: {
-		data: {} as Record<string, unknown>,
-		clear: vi.fn(),
-		update: vi.fn(),
-	},
-	refresh: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+	const cookies = new Map<string, string>();
+	return {
+		cookies,
+		getCookie: vi.fn((name: string) => cookies.get(name)),
+		setCookie: vi.fn((name: string, value: string) => {
+			cookies.set(name, value);
+		}),
+		deleteCookie: vi.fn((name: string) => {
+			cookies.delete(name);
+		}),
+		refresh: vi.fn(),
+	};
+});
 vi.mock("@tanstack/react-start/server", () => ({
-	useSession: vi.fn(() => mocks.session),
+	getCookie: mocks.getCookie,
+	setCookie: mocks.setCookie,
+	deleteCookie: mocks.deleteCookie,
 }));
 vi.mock("@supabase/supabase-js", () => ({
 	createClient: vi.fn(() => ({ auth: { refreshSession: mocks.refresh } })),
@@ -17,6 +25,7 @@ vi.mock("@supabase/supabase-js", () => ({
 
 import {
 	authorizeSessionUser,
+	getAppSession,
 	getValidAccessToken,
 	isRecoverySession,
 	RECOVERY_SESSION_TTL_MS,
@@ -25,7 +34,56 @@ import {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	mocks.session.data = {};
+	mocks.cookies.clear();
+});
+
+describe("encrypted cookie session management", () => {
+	it("round-trips encrypted session data through httpOnly cookies", async () => {
+		const session = await getAppSession();
+		await session.update({
+			purpose: "app",
+			userId: "user-1",
+			email: "faculty@neust.edu.ph",
+		});
+
+		expect(mocks.setCookie).toHaveBeenCalledWith(
+			"neust_epms_session",
+			expect.stringMatching(/^v1\./),
+			expect.objectContaining({
+				httpOnly: true,
+				sameSite: "lax",
+				path: "/",
+			}),
+		);
+
+		const reloaded = await getAppSession();
+		expect(reloaded.data).toEqual({
+			purpose: "app",
+			userId: "user-1",
+			email: "faculty@neust.edu.ph",
+		});
+	});
+
+	it("rejects tampered cookie payloads cleanly", async () => {
+		const session = await getAppSession();
+		await session.update({ purpose: "app", userId: "user-1" });
+		const sealed = mocks.cookies.get("neust_epms_session") ?? "";
+		mocks.cookies.set("neust_epms_session", `${sealed.slice(0, -4)}AAAA`);
+
+		const reloaded = await getAppSession();
+		expect(reloaded.data).toEqual({});
+	});
+
+	it("clears previous keys when clear() is followed by update()", async () => {
+		const session = await getAppSession();
+		await session.update({ purpose: "recovery", recoveryUserId: "user-1" });
+		await session.clear();
+		expect(mocks.deleteCookie).toHaveBeenCalledOnce();
+		await session.update({ purpose: "app", userId: "user-2" });
+
+		const reloaded = await getAppSession();
+		expect(reloaded.data).toEqual({ purpose: "app", userId: "user-2" });
+	});
 });
 
 describe("session purpose and refresh boundaries", () => {
@@ -50,11 +108,12 @@ describe("session purpose and refresh boundaries", () => {
 		).toBe(false);
 	});
 	it("cannot authorize application calls using a recovery session", async () => {
-		mocks.session.data = {
+		const session = await getAppSession();
+		await session.update({
 			purpose: "recovery",
 			accessToken: "access",
 			refreshToken: "refresh",
-		};
+		});
 		await expect(getValidAccessToken()).rejects.toThrow("Password recovery");
 		await expect(authorizeSessionUser("Faculty")).rejects.toThrow(
 			"Password recovery",
@@ -62,7 +121,8 @@ describe("session purpose and refresh boundaries", () => {
 		expect(mocks.refresh).not.toHaveBeenCalled();
 	});
 	it("preserves a session when the auth provider is temporarily unavailable", async () => {
-		mocks.session.data = { purpose: "app", refreshToken: "refresh" };
+		const session = await getAppSession();
+		await session.update({ purpose: "app", refreshToken: "refresh" });
 		mocks.refresh.mockResolvedValue({
 			data: { session: null },
 			error: { status: 503 },
@@ -70,10 +130,11 @@ describe("session purpose and refresh boundaries", () => {
 		await expect(getValidAccessToken()).rejects.toThrow(
 			"temporarily unavailable",
 		);
-		expect(mocks.session.clear).not.toHaveBeenCalled();
+		expect(mocks.deleteCookie).not.toHaveBeenCalled();
 	});
 	it("clears a session when its refresh credential is invalid", async () => {
-		mocks.session.data = { purpose: "app", refreshToken: "refresh" };
+		const session = await getAppSession();
+		await session.update({ purpose: "app", refreshToken: "refresh" });
 		mocks.refresh.mockResolvedValue({
 			data: { session: null },
 			error: { status: 400 },
@@ -81,6 +142,6 @@ describe("session purpose and refresh boundaries", () => {
 		await expect(getValidAccessToken()).rejects.toBeInstanceOf(
 			SessionExpiredError,
 		);
-		expect(mocks.session.clear).toHaveBeenCalledOnce();
+		expect(mocks.deleteCookie).toHaveBeenCalledOnce();
 	});
 });
