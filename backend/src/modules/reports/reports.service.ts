@@ -42,7 +42,11 @@ import {
 	REPORT_TYPE,
 	ROLE_NAMES,
 } from "@/lib/types.js";
-import { isPdfFile, sanitizeFilename } from "@/services/file.service.js";
+import {
+	isPdfFile,
+	PDF_CONTENT_TYPE,
+	sanitizeFilename,
+} from "@/services/file.service.js";
 import { hashFileSha256 } from "@/services/file-integrity.service.js";
 import { recordProjectMilestone } from "@/services/project-milestones.service.js";
 import {
@@ -549,7 +553,10 @@ export async function uploadReportDocument(
 	const contentHash = await hashFileSha256(file);
 	const { error: uploadError } = await supabase.storage
 		.from("documents")
-		.upload(storagePath, file, { contentType: file.type, upsert: false });
+		.upload(storagePath, file, {
+			contentType: PDF_CONTENT_TYPE,
+			upsert: false,
+		});
 	if (uploadError) {
 		console.error("[upload] Report document upload failed:", uploadError);
 		throw new ApiError(
@@ -961,7 +968,7 @@ export async function uploadReportAttachment(
 	const { error: uploadError } = await supabase.storage
 		.from("documents")
 		.upload(storagePath, file, {
-			contentType: file.type,
+			contentType: PDF_CONTENT_TYPE,
 			upsert: false,
 		});
 

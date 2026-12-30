@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client.js";
+import { insertAuditLog } from "@/lib/audit.js";
 import {
 	mockSelectChain,
 	mockMutationChain,
@@ -25,6 +26,7 @@ describe("Supabase password reset boundary", () => {
 		vi.mocked(db.transaction).mockReset();
 		vi.mocked(db.update).mockReset();
 		vi.mocked(db.update).mockReturnValue(mockMutationChain([{ userId: tokenRow.userId }]) as never);
+		vi.mocked(insertAuditLog).mockReset().mockResolvedValue(undefined);
 	});
 
 	it("claims the reset token before changing the password and never passes a UUID to signOut", async () => {

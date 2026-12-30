@@ -1,4 +1,5 @@
 export const MAX_PDF_UPLOAD_BYTES = 50 * 1024 * 1024;
+export const PDF_CONTENT_TYPE = "application/pdf";
 
 export function sanitizeFilename(fileName: string): string {
 	const normalized = fileName
@@ -25,11 +26,12 @@ export function getProposalDocumentFilename(storagePath: string): string {
 }
 
 export async function isPdfFile(file: File): Promise<boolean> {
-	const isPdfMimeOrName =
-		file.type === "application/pdf" ||
-		file.type === "application/x-pdf" ||
+	const isPdfMime =
+		file.type === "application/pdf" || file.type === "application/x-pdf";
+	const isGenericPdfFallback =
+		(file.type === "" || file.type === "application/octet-stream") &&
 		file.name.toLowerCase().endsWith(".pdf");
-	if (!isPdfMimeOrName || file.size < 5) return false;
+	if ((!isPdfMime && !isGenericPdfFallback) || file.size < 5) return false;
 
 	const header = new Uint8Array(await file.slice(0, 5).arrayBuffer());
 	return (
@@ -42,6 +44,16 @@ export async function isPdfFile(file: File): Promise<boolean> {
 }
 
 export type AvatarExtension = "jpg" | "png" | "webp";
+
+const AVATAR_CONTENT_TYPES: Record<AvatarExtension, string> = {
+	jpg: "image/jpeg",
+	png: "image/png",
+	webp: "image/webp",
+};
+
+export function getAvatarContentType(extension: AvatarExtension): string {
+	return AVATAR_CONTENT_TYPES[extension];
+}
 
 export async function getAvatarExtension(
 	file: File,

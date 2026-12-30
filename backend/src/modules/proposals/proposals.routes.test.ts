@@ -34,6 +34,9 @@ installApiErrorHandler(app);
 const PROPOSAL_ID = "eeeeeeee-5555-4555-8555-eeeeeeeeeeee";
 
 beforeEach(() => {
+	vi.mocked(db.select).mockReset();
+	vi.mocked(db.insert).mockReset();
+	vi.mocked(db.update).mockReset();
 	setMockUser(MOCK_USERS.faculty);
 	vi.mocked(db.transaction).mockImplementation(async (callback) => callback(db as never));
 });
@@ -227,13 +230,19 @@ describe("POST /proposals/:id/submit", () => {
 		vi.mocked(db.select)
 			.mockReturnValueOnce(mockSelectChain([mock]) as never) // proposal
 			.mockReturnValueOnce(mockSelectChain([{ memberId: "leader" }]) as never)
-			.mockReturnValueOnce(mockSelectChain([{ documentId: "document" }]) as never)
+			.mockReturnValueOnce(
+				mockSelectChain([
+					{ documentId: "document", documentType: "Proposal" },
+					{ documentId: "special-order", documentType: "Special Orders" },
+				]) as never,
+			)
 			.mockReturnValueOnce(mockSelectChain([{ projectRole: "Project Leader" }]) as never)
 			.mockReturnValueOnce(mockSelectChain([{ sectorId: 1 }]) as never)
 			.mockReturnValueOnce(mockSelectChain([{ sdgId: 1 }]) as never)
 			.mockReturnValueOnce(mockSelectChain([{ extensionServiceId: 1 }]) as never)
 			.mockReturnValueOnce(mockSelectChain([mock]) as never) // target dates and banner
-			.mockReturnValueOnce(mockSelectChain([{ documentId: "document" }]) as never)
+			.mockReturnValueOnce(mockSelectChain([{ documentId: "document" }]) as never) // latest Proposal
+			.mockReturnValueOnce(mockSelectChain([{ documentId: "special-order" }]) as never) // latest Special Orders
 			.mockReturnValueOnce(mockSelectChain([]) as never) // no prior submission
 			.mockReturnValueOnce(mockSelectChain([]) as never); // no revision requests
 		vi.mocked(db.insert).mockReturnValue(mockMutationChain([{ submissionId: "submission" }]) as never);
@@ -321,13 +330,16 @@ describe("POST /proposals/:id/review", () => {
 			projectRole: "Project Leader",
 			bypassedRetChair: true,
 		});
+		const review = { reviewId: "review-1", reviewedAt: new Date() };
 		vi.mocked(db.select)
 			.mockReturnValue(mockSelectChain([proposal]) as never)
-			.mockReturnValueOnce(mockSelectChain([proposal]) as never)
+			.mockReturnValueOnce(mockSelectChain([proposal]) as never) // proposal lookup
 			.mockReturnValueOnce(mockSelectChain([]) as never) // no unresolved revisions
-			.mockReturnValueOnce(mockSelectChain([{ submissionId: "current-submission" }]) as never);
+			.mockReturnValueOnce(mockSelectChain([{ submissionId: "current-submission" }]) as never); // latest submission
 		vi.mocked(db.transaction).mockImplementation(async (callback) => callback({
-			select: db.select, insert: vi.fn(() => mockMutationChain([proposal])), update: vi.fn(() => mockMutationChain([proposal])),
+			select: db.select,
+			insert: vi.fn(() => mockMutationChain([review])),
+			update: vi.fn(() => mockMutationChain([proposal])),
 		} as never));
 		const response = await app.request(`/proposals/${PROPOSAL_ID}/review`, {
 			method: "POST",
@@ -348,19 +360,14 @@ describe("POST /proposals/:id/review", () => {
 			status: "Pending Review",
 			departmentId: MOCK_USERS.retChair.departmentId,
 		});
-		let selectCallCount = 0;
-		vi.mocked(db.select).mockImplementation(() => {
-			selectCallCount++;
-			if (selectCallCount === 1) return mockSelectChain([mock]) as never; // proposal lookup
-			if (selectCallCount === 2)
-				return mockSelectChain([]) as never; // leader lookup
-			if (selectCallCount === 3)
-				return mockSelectChain([]) as never; // isProjectLeader → not a leader
-			return mockSelectChain([
-				{ bypassedRetChair: false },
-			]) as never; // bypassRow
-		});
-		vi.mocked(db.insert).mockReturnValue(mockMutationChain([mock]) as never);
+		const review = { reviewId: "review-1", reviewedAt: new Date() };
+		vi.mocked(db.select)
+			.mockReturnValueOnce(mockSelectChain([mock]) as never) // proposal lookup
+			.mockReturnValueOnce(mockSelectChain([]) as never) // no unresolved revisions
+			.mockReturnValueOnce(mockSelectChain([]) as never) // latest submission
+			.mockReturnValueOnce(mockSelectChain([]) as never) // getLeaderUserId
+			.mockReturnValueOnce(mockSelectChain([mock]) as never); // proposal title for notification
+		vi.mocked(db.insert).mockReturnValue(mockMutationChain([review]) as never);
 		vi.mocked(db.update).mockReturnValue(mockMutationChain([mock]) as never);
 		const res = await app.request(`/proposals/${PROPOSAL_ID}/review`, {
 			method: "POST",
@@ -374,19 +381,16 @@ describe("POST /proposals/:id/review", () => {
 	it("should allow Director to approve an Endorsed proposal", async () => {
 		setMockUser(MOCK_USERS.director);
 		const mock = createMockProposal({ status: "Endorsed" });
-		let selectCallCount = 0;
-		vi.mocked(db.select).mockImplementation(() => {
-			selectCallCount++;
-			if (selectCallCount === 1) return mockSelectChain([mock]) as never; // proposal lookup
-			if (selectCallCount === 2)
-				return mockSelectChain([]) as never; // leader lookup
-			if (selectCallCount === 3)
-				return mockSelectChain([]) as never; // isProjectLeader → not a leader
-			return mockSelectChain([
-				{ bypassedRetChair: false },
-			]) as never; // bypassRow
-		});
-		vi.mocked(db.insert).mockReturnValue(mockMutationChain([mock]) as never);
+		const review = { reviewId: "review-1", reviewedAt: new Date() };
+		vi.mocked(db.select)
+			.mockReturnValueOnce(mockSelectChain([mock]) as never) // proposal lookup
+			.mockReturnValueOnce(mockSelectChain([]) as never) // isProjectLeader → not a leader
+			.mockReturnValueOnce(mockSelectChain([]) as never) // no unresolved revisions
+			.mockReturnValueOnce(mockSelectChain([]) as never) // latest submission
+			.mockReturnValueOnce(mockSelectChain([]) as never) // existing project check
+			.mockReturnValueOnce(mockSelectChain([]) as never) // getLeaderUserId
+			.mockReturnValueOnce(mockSelectChain([mock]) as never); // proposal title
+		vi.mocked(db.insert).mockReturnValue(mockMutationChain([review]) as never);
 		vi.mocked(db.update).mockReturnValue(mockMutationChain([mock]) as never);
 		const res = await app.request(`/proposals/${PROPOSAL_ID}/review`, {
 			method: "POST",
@@ -400,18 +404,9 @@ describe("POST /proposals/:id/review", () => {
 	it("should reject Director approving before endorsement (no bypass)", async () => {
 		setMockUser(MOCK_USERS.director);
 		const mock = createMockProposal({ status: "Pending Review" });
-		let selectCallCount = 0;
-		vi.mocked(db.select).mockImplementation(() => {
-			selectCallCount++;
-			if (selectCallCount === 1) return mockSelectChain([mock]) as never; // proposal lookup
-			if (selectCallCount === 2)
-				return mockSelectChain([]) as never; // leader lookup
-			if (selectCallCount === 3)
-				return mockSelectChain([]) as never; // isProjectLeader → not a leader
-			return mockSelectChain([
-				{ bypassedRetChair: false },
-			]) as never; // bypassRow
-		});
+		vi.mocked(db.select)
+			.mockReturnValueOnce(mockSelectChain([mock]) as never) // proposal lookup
+			.mockReturnValueOnce(mockSelectChain([]) as never); // isProjectLeader → not a leader
 
 		const res = await app.request(`/proposals/${PROPOSAL_ID}/review`, {
 			method: "POST",
@@ -430,18 +425,9 @@ describe("POST /proposals/:id/review", () => {
 			status: "Pending Review",
 			bypassedRetChair: true,
 		});
-		let selectCallCount = 0;
-		vi.mocked(db.select).mockImplementation(() => {
-			selectCallCount++;
-			if (selectCallCount === 1) return mockSelectChain([mock]) as never; // proposal lookup
-			if (selectCallCount === 2)
-				return mockSelectChain([]) as never; // isProjectLeader → not a leader
-			return mockSelectChain([
-				{ bypassedRetChair: true },
-			]) as never; // bypassRow
-		});
-		vi.mocked(db.insert).mockReturnValue(mockMutationChain([mock]) as never);
-		vi.mocked(db.update).mockReturnValue(mockMutationChain([mock]) as never);
+		vi.mocked(db.select)
+			.mockReturnValueOnce(mockSelectChain([mock]) as never) // proposal lookup
+			.mockReturnValueOnce(mockSelectChain([]) as never); // isProjectLeader → not a leader
 		const res = await app.request(`/proposals/${PROPOSAL_ID}/review`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -455,17 +441,17 @@ describe("POST /proposals/:id/review", () => {
 	it("should require fresh Chair endorsement when Director returns an Endorsed proposal", async () => {
 		setMockUser(MOCK_USERS.director);
 		const mock = createMockProposal({ status: "Endorsed" });
-		let selectCallCount = 0;
-		vi.mocked(db.select).mockImplementation(() => {
-			selectCallCount++;
-			if (selectCallCount === 1) return mockSelectChain([mock]) as never; // proposal lookup
-			if (selectCallCount === 2)
-				return mockSelectChain([]) as never; // isProjectLeader → not a leader
-			return mockSelectChain([
-				{ bypassedRetChair: false },
-			]) as never; // bypassRow
-		});
-		vi.mocked(db.insert).mockReturnValue(mockMutationChain([mock]) as never);
+		const review = { reviewId: "review-1", reviewedAt: new Date() };
+		vi.mocked(db.select)
+			.mockReturnValueOnce(mockSelectChain([mock]) as never) // proposal lookup
+			.mockReturnValueOnce(mockSelectChain([]) as never) // isProjectLeader → not a leader
+			.mockReturnValueOnce(mockSelectChain([]) as never) // latest submission
+			.mockReturnValueOnce(mockSelectChain([]) as never) // open revision requests
+			.mockReturnValueOnce(mockSelectChain([]) as never) // latest submission in recordRevisionReturn
+			.mockReturnValueOnce(mockSelectChain([]) as never) // latest document in recordRevisionReturn
+			.mockReturnValueOnce(mockSelectChain([]) as never) // getLeaderUserId
+			.mockReturnValueOnce(mockSelectChain([mock]) as never); // proposal title
+		vi.mocked(db.insert).mockReturnValue(mockMutationChain([review]) as never);
 		vi.mocked(db.update).mockReturnValue(mockMutationChain([mock]) as never);
 		const res = await app.request(`/proposals/${PROPOSAL_ID}/review`, {
 			method: "POST",

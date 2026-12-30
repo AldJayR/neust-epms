@@ -13,7 +13,9 @@ import { supabase } from "@/lib/supabase.js";
 import { type AuthUser, PROPOSAL_STATUS, ROLE_NAMES } from "@/lib/types.js";
 import { createAnnotatedProposalPdf } from "@/modules/proposals/proposal-annotation-pdf.service.js";
 import {
+	getAvatarContentType,
 	getAvatarExtension,
+	PDF_CONTENT_TYPE,
 	sanitizeFilename,
 } from "@/services/file.service.js";
 import { hashFileSha256 } from "@/services/file-integrity.service.js";
@@ -109,7 +111,7 @@ export async function uploadProposalDocument(
 	const { error: uploadError } = await supabase.storage
 		.from("documents")
 		.upload(storagePath, file, {
-			contentType: file.type,
+			contentType: PDF_CONTENT_TYPE,
 			upsert: false,
 		});
 
@@ -441,7 +443,7 @@ export async function uploadUserAvatar(
 	const storagePath = `users/${user.userId}/${randomUUID()}.${extension}`;
 	const bucket = supabase.storage.from(AVATARS_BUCKET);
 	const { error: uploadError } = await bucket.upload(storagePath, file, {
-		contentType: file.type,
+		contentType: getAvatarContentType(extension),
 		upsert: false,
 	});
 

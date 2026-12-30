@@ -136,9 +136,15 @@ describe("revision feedback workspace", () => {
 			stageOutstanding: 0,
 		});
 		mount();
-		fireEvent.change(screen.getByLabelText("Filter revision status"), {
-			target: { value: "Resolved" },
+		fireEvent.click(screen.getByLabelText("Filter revision status"));
+		const resolvedOption = await screen.findByRole("option", {
+			name: "Resolved",
 		});
+		fireEvent.pointerDown(resolvedOption);
+		fireEvent.mouseDown(resolvedOption);
+		fireEvent.pointerUp(resolvedOption);
+		fireEvent.mouseUp(resolvedOption);
+		fireEvent.click(resolvedOption);
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Reopen request" }),
 		);

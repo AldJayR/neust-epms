@@ -31,8 +31,8 @@ describe("Super Admin operational boundaries", () => {
 		expect(res.status).toBe(403);
 	});
 
-	it("should reject special-order routes", async () => {
-		const res = await app.request("/api/v1/special-orders");
+	it("should reject banner-program routes", async () => {
+		const res = await app.request("/api/v1/banner-programs");
 
 		expect(res.status).toBe(403);
 	});

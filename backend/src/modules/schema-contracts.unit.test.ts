@@ -8,7 +8,6 @@ import { SignedUrlSchema as MoaSignedUrlSchema, UpdateMoaSchema } from "./moas/m
 import { HubProjectSchema, HubQuerySchema } from "./director/director.schema.js";
 import { CreateReportSchema } from "./reports/reports.schema.js";
 import { UpsertSettingSchema } from "./settings/settings.schema.js";
-import { SignedUrlSchema as SpecialOrderSignedUrlSchema } from "./special-orders/special-orders.schema.js";
 import { DocumentParam, PresignedUrlSchema } from "./storage/storage.schema.js";
 
 const uuid = "123e4567-e89b-12d3-a456-426614174000";
@@ -84,7 +83,7 @@ describe("backend schema contracts", () => {
 		).toBe(true);
 		expect(UpdateMoaSchema.safeParse({ validUntil: "2026-12-31T00:00:00.000Z" }).success).toBe(true);
 		expect(MoaSignedUrlSchema.safeParse({ url: "https://example.com/signed" }).success).toBe(true);
-		expect(SpecialOrderSignedUrlSchema.safeParse({ url: "not-a-url" }).success).toBe(false);
+		expect(PresignedUrlSchema.safeParse({ url: "not-a-url" }).success).toBe(false);
 		expect(PresignedUrlSchema.safeParse({ url: "https://example.com/signed" }).success).toBe(true);
 	});
 
@@ -101,6 +100,7 @@ describe("backend schema contracts", () => {
 			leaderName: "Faculty User",
 			leaderRank: null,
 			college: null,
+			unitLabel: "Cabanatuan City (Main)",
 			dateSubmitted: "2026-01-01",
 			status: "Ongoing",
 			type: "Project",

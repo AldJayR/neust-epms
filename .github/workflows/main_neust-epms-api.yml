@@ -15,24 +15,39 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: read #This is required for actions/checkout
+      contents: read # This is required for actions/checkout
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.13.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22.x'
           cache: 'pnpm'
 
       - name: Install backend dependencies
         run: pnpm install --filter backend --frozen-lockfile
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+
+      - name: Typecheck backend
+        run: pnpm --filter backend typecheck
+
+      - name: Run backend unit tests
+        run: pnpm --filter backend test:unit
+
+      - name: Run backend boundary tests
+        run: pnpm --filter backend test:boundary
+
+      - name: Run backend route and application tests
+        run: pnpm --filter backend test
 
       - name: Build backend
         run: pnpm --filter backend build
@@ -50,7 +65,7 @@ jobs:
           "
 
       - name: Upload artifact for deployment job
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: node-app
           path: deploy-staging
@@ -59,17 +74,17 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     permissions:
-      id-token: write #This is required for requesting the JWT
-      contents: read #This is required for actions/checkout
+      id-token: write # This is required for requesting the JWT
+      contents: read # This is required for actions/checkout
 
     steps:
       - name: Download artifact from build job
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: node-app
-      
+
       - name: Login to Azure
-        uses: azure/login@v2
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_47CCF68D7A7948F1A90A2E7DCAF853E7 }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_AD364F2431824204BDE089FD33C0FAC3 }}
@@ -77,9 +92,8 @@ jobs:
 
       - name: 'Deploy to Azure Web App'
         id: deploy-to-webapp
-        uses: azure/webapps-deploy@v3
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3
         with:
           app-name: 'neust-epms-api'
           slot-name: 'Production'
           package: .
-          

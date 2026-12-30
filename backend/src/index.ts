@@ -43,7 +43,13 @@ serve(
 	},
 	(info) => {
 		console.log(`🚀 NEUST-EPMS API running at http://localhost:${info.port}`);
-		console.log(`📄 Swagger UI at http://localhost:${info.port}/api/swagger`);
-		console.log(`📋 OpenAPI spec at http://localhost:${info.port}/api/doc`);
+		if (env.NODE_ENV !== "production") {
+			console.log(
+				`📄 Swagger UI at http://localhost:${info.port}/api/v1/swagger`,
+			);
+			console.log(
+				`📋 OpenAPI spec at http://localhost:${info.port}/api/v1/doc`,
+			);
+		}
 	},
 );

@@ -125,11 +125,12 @@ describe("POST /projects/:id/close", () => {
 		upload.mockReset().mockResolvedValue({ error: null });
 		remove.mockReset().mockResolvedValue({ error: null });
 		vi.mocked(supabase.storage.from).mockReturnValue({ upload, remove } as never);
+		vi.mocked(db.insert).mockReset().mockReturnValue(mockMutationChain([]) as never);
 		vi.mocked(db.transaction).mockImplementation(async (callback) => callback(db as never));
 	});
 
 	function mockClosure(
-		project = createMockProject({ projectStatus: "Pending Closure" }),
+		project = createMockProject({ projectStatus: "Pending Completion" }),
 		reports: unknown[] = [completeReport],
 		evaluations: unknown[] = [{ attachmentId: "eval-1" }],
 	) {
@@ -148,7 +149,7 @@ describe("POST /projects/:id/close", () => {
 		const project = mockClosure();
 		const response = await app.request(`/projects/${project[key]}/close`, { method: "POST", body: signedBody() });
 		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual({ message: "Project closed" });
+		expect(await response.json()).toEqual({ message: "Project completed" });
 		expect(upload).toHaveBeenCalledWith(
 			expect.stringContaining(`projects/${project.projectId}/signed-terminal-report_`),
 			expect.any(File),
@@ -156,15 +157,15 @@ describe("POST /projects/:id/close", () => {
 		);
 		const updateChain = vi.mocked(db.update).mock.results[0]!.value;
 		expect(updateChain.set).toHaveBeenCalledWith(expect.objectContaining({
-			projectStatus: "Closed",
+			projectStatus: "Completed",
 			actualEndDate: expect.any(Date),
 			signedTerminalReportDocPath: upload.mock.calls[0]![0],
 			signedTerminalReportHash: expect.stringMatching(/^[a-f0-9]{64}$/),
 		}));
 		expect(insertAuditLog).toHaveBeenCalledWith(expect.objectContaining({
-			action: `Closed project ${project.projectId}`,
-			oldValue: { projectStatus: "Pending Closure" },
-			newValue: expect.objectContaining({ projectStatus: "Closed", signedTerminalReportHash: expect.stringMatching(/^[a-f0-9]{64}$/) }),
+			action: `Completed project ${project.projectId}`,
+			oldValue: { projectStatus: "Pending Completion" },
+			newValue: expect.objectContaining({ projectStatus: "Completed", signedTerminalReportHash: expect.stringMatching(/^[a-f0-9]{64}$/) }),
 		}), expect.anything());
 		expect(remove).not.toHaveBeenCalled();
 	});
@@ -212,7 +213,7 @@ describe("POST /projects/:id/close", () => {
 	});
 
 	it.each([
-		["Closed", "ALREADY_CLOSED"], ["Completed", "ALREADY_CLOSED"],
+		["Completed", "ALREADY_COMPLETED"], ["Closed", "INVALID_STATE"],
 		["Approved", "INVALID_STATE"], ["Ongoing", "INVALID_STATE"],
 	])("rejects a project in %s state", async (status, code) => {
 		mockClosure(createMockProject({ projectStatus: status }));
@@ -259,12 +260,12 @@ describe("POST /projects/:id/close", () => {
 	it("rechecks project state after uploading and removes a losing upload", async () => {
 		const project = mockClosure();
 		upload.mockImplementationOnce(async () => {
-			project.projectStatus = "Closed";
+			project.projectStatus = "Completed";
 			return { error: null };
 		});
 		const response = await app.request(`/projects/${projectId}/close`, { method: "POST", body: signedBody() });
 		expect(response.status).toBe(400);
-		expect((await response.json()).error.code).toBe("ALREADY_CLOSED");
+		expect((await response.json()).error.code).toBe("ALREADY_COMPLETED");
 		expect(db.update).not.toHaveBeenCalled();
 		expect(remove).toHaveBeenCalledWith([upload.mock.calls[0]![0]]);
 	});

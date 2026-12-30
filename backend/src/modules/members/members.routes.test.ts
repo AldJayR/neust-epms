@@ -90,7 +90,7 @@ describe("POST /proposals/:proposalId/members", () => {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
 				userId: "new-user",
-				projectRole: "Member",
+				projectRole: "Project Member",
 			}),
 		});
 
@@ -121,7 +121,7 @@ describe("POST /proposals/:proposalId/members", () => {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
 				userId: "new-user",
-				projectRole: "Member",
+				projectRole: "Project Member",
 			}),
 		});
 
@@ -154,7 +154,7 @@ describe("POST /proposals/:proposalId/members", () => {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
 				userId: "nonexistent-user",
-				projectRole: "Member",
+				projectRole: "Project Member",
 			}),
 		});
 
@@ -191,7 +191,7 @@ describe("POST /proposals/:proposalId/members", () => {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
 				userId: "existing-user",
-				projectRole: "Member",
+				projectRole: "Project Member",
 			}),
 		});
 
@@ -244,7 +244,7 @@ describe("POST /proposals/:proposalId/members", () => {
 			memberId: "new-m",
 			proposalId,
 			userId: "new-u",
-			projectRole: "Member",
+			projectRole: "Project Member",
 			addedAt: new Date(),
 		};
 
@@ -273,7 +273,7 @@ describe("POST /proposals/:proposalId/members", () => {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
 				userId: "new-u",
-				projectRole: "Member",
+				projectRole: "Project Member",
 			}),
 		});
 

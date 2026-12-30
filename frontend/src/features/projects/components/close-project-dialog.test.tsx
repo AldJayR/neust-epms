@@ -25,7 +25,7 @@ function selectFile() {
 }
 beforeEach(() => {
 	vi.resetAllMocks();
-	api.close.mockResolvedValue({ message: "Project closed" });
+	api.close.mockResolvedValue({ message: "Project completed" });
 	api.invalidate.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
@@ -33,11 +33,11 @@ afterEach(cleanup);
 describe("CloseProjectDialog", () => {
 	it("requires both a signed file and explicit confirmation", () => {
 		mount();
-		const submit = screen.getByRole("button", { name: "Upload and Close Project" }) as HTMLButtonElement;
+		const submit = screen.getByRole("button", { name: "Upload and Mark Completed" }) as HTMLButtonElement;
 		expect(submit.disabled).toBe(true);
 		selectFile();
 		expect(submit.disabled).toBe(true);
-		fireEvent.change(screen.getByLabelText("Type CLOSE to confirm"), { target: { value: "CLOSE" } });
+		fireEvent.change(screen.getByLabelText("Type COMPLETE to confirm"), { target: { value: "COMPLETE" } });
 		expect(submit.disabled).toBe(false);
 		expect(api.close).not.toHaveBeenCalled();
 	});
@@ -45,8 +45,8 @@ describe("CloseProjectDialog", () => {
 	it("uploads the signed file, closes the dialog, and refreshes project data", async () => {
 		const { onOpenChange } = mount();
 		selectFile();
-		fireEvent.change(screen.getByLabelText("Type CLOSE to confirm"), { target: { value: "CLOSE" } });
-		fireEvent.click(screen.getByRole("button", { name: "Upload and Close Project" }));
+		fireEvent.change(screen.getByLabelText("Type COMPLETE to confirm"), { target: { value: "COMPLETE" } });
+		fireEvent.submit(screen.getByRole("button", { name: "Upload and Mark Completed" }).closest("form")!);
 		await waitFor(() => expect(api.close).toHaveBeenCalledOnce());
 		const data = api.close.mock.calls[0]![0].data as FormData;
 		expect(data.get("projectId")).toBe(projectId);
@@ -59,11 +59,11 @@ describe("CloseProjectDialog", () => {
 		api.close.mockRejectedValueOnce(new Error("Unable to upload signed report"));
 		const { onOpenChange } = mount();
 		selectFile();
-		fireEvent.change(screen.getByLabelText("Type CLOSE to confirm"), { target: { value: "CLOSE" } });
-		fireEvent.click(screen.getByRole("button", { name: "Upload and Close Project" }));
+		fireEvent.change(screen.getByLabelText("Type COMPLETE to confirm"), { target: { value: "COMPLETE" } });
+		fireEvent.submit(screen.getByRole("button", { name: "Upload and Mark Completed" }).closest("form")!);
 		await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Unable to upload signed report"));
 		expect(onOpenChange).not.toHaveBeenCalled();
 		expect(api.invalidate).not.toHaveBeenCalled();
-		expect((screen.getByRole("button", { name: "Upload and Close Project" }) as HTMLButtonElement).disabled).toBe(false);
+		expect((screen.getByRole("button", { name: "Upload and Mark Completed" }) as HTMLButtonElement).disabled).toBe(false);
 	});
 });

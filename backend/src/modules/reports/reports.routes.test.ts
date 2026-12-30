@@ -120,15 +120,23 @@ describe("POST /reports", () => {
 					},
 				]) as never,
 			)
-			.mockReturnValueOnce(mockSelectChain([{ memberId: "member-1" }]) as never)
+			.mockReturnValueOnce(
+				mockSelectChain([{ projectRole: "Project Leader" }]) as never,
+			)
 			.mockReturnValueOnce(mockSelectChain([]) as never)
 			.mockReturnValueOnce(mockSelectChain([]) as never)
 			.mockReturnValueOnce(mockSelectChain([enriched]) as never);
+		const txSelect = vi
+			.fn()
+			.mockReturnValueOnce(mockSelectChain([{ status: "Overdue" }]))
+			.mockReturnValueOnce(
+				mockSelectChain([{ projectRole: "Project Leader" }]),
+			);
 		vi.mocked(db.transaction).mockImplementation(
 			(callback) =>
 				callback({
 					insert: vi.fn(() => mockMutationChain([report])),
-					select: vi.fn(() => mockSelectChain([{ status: "Overdue" }])),
+					select: txSelect,
 					update: vi.fn(() => mockMutationChain([])),
 				}) as never,
 		);
@@ -158,6 +166,8 @@ describe("POST /reports", () => {
 			submittedById: MOCK_USERS.faculty.userId,
 			storagePath: null,
 			projectStatus: "Ongoing",
+			proposalId: project.proposalId,
+			reportType: "Progress",
 		};
 		const reportUpdate = mockMutationChain([
 			{ reportId, storagePath: "reports/project/report.pdf" },
@@ -171,6 +181,8 @@ describe("POST /reports", () => {
 		const selectResults = [
 			[{ id: project.projectId }],
 			[currentReport],
+			[{ projectRole: "Project Leader" }],
+			[{ completedAt: null }],
 			[{ reportType: "Progress" }],
 			[{ reportType: "Progress" }],
 			[{ projectStatus: "Ongoing" }],
@@ -188,6 +200,7 @@ describe("POST /reports", () => {
 					{
 						reportId,
 						projectId: project.projectId,
+						proposalId: project.proposalId,
 						milestoneId: "44444444-4444-4444-8444-444444444444",
 						submittedById: MOCK_USERS.faculty.userId,
 						storagePath: null,
@@ -195,6 +208,9 @@ describe("POST /reports", () => {
 						proposalTitle: "Test Project",
 					},
 				]) as never,
+			)
+			.mockReturnValueOnce(
+				mockSelectChain([{ projectRole: "Project Leader" }]) as never,
 			)
 			.mockReturnValueOnce(mockSelectChain([]) as never);
 		vi.mocked(db.transaction).mockImplementation(
@@ -234,7 +250,9 @@ describe("POST /reports", () => {
 					},
 				]) as never,
 			)
-			.mockReturnValueOnce(mockSelectChain([{ memberId: "member-1" }]) as never)
+			.mockReturnValueOnce(
+				mockSelectChain([{ projectRole: "Project Leader" }]) as never,
+			)
 			.mockReturnValueOnce(
 				mockSelectChain([
 					{ milestoneId: "11111111-1111-4111-8111-111111111111" },

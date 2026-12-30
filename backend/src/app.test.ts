@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.unmock("./middleware/auth.js");
 
-import app from "./app.js";
+import app, { createApp } from "./app.js";
 
 describe("App shell", () => {
 	describe("CORS", () => {
@@ -89,6 +89,34 @@ describe("App shell", () => {
 			expect(res.status).toBe(200);
 			const contentType = res.headers.get("content-type");
 			expect(contentType).toContain("text/html");
+		});
+	});
+
+	describe("Security headers and production hardening", () => {
+		it("enforces strict CSP on standard API responses", async () => {
+			const res = await app.request("/api/v1/health");
+			const csp = res.headers.get("content-security-policy");
+
+			expect(csp).toContain("default-src 'none'");
+			expect(csp).toContain("frame-ancestors 'none'");
+			expect(csp).not.toContain("unsafe-inline");
+			expect(csp).not.toContain("cdn.jsdelivr.net");
+		});
+
+		it("disables OpenAPI and Swagger endpoints in production", async () => {
+			const prodApp = createApp("production");
+
+			for (const path of [
+				"/api/v1/doc",
+				"/api/v1/openapi.json",
+				"/api/v1/swagger",
+			]) {
+				const res = await prodApp.request(path);
+				expect(res.status).toBe(404);
+				const csp = res.headers.get("content-security-policy");
+				expect(csp).toContain("default-src 'none'");
+				expect(csp).not.toContain("unsafe-inline");
+			}
 		});
 	});
 });

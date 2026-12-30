@@ -20,6 +20,7 @@ const mockFacultyUser: AuthUser = {
 	academicRank: "Instructor I",
 	avatarUrl: null,
 	isActive: true,
+	hasCompletedOnboarding: true,
 };
 
 const mockRtChairUser: AuthUser = {
@@ -39,6 +40,7 @@ const mockRtChairUser: AuthUser = {
 	academicRank: "Associate Professor I",
 	avatarUrl: null,
 	isActive: true,
+	hasCompletedOnboarding: true,
 };
 
 const mockDirectorUser: AuthUser = {
@@ -58,6 +60,7 @@ const mockDirectorUser: AuthUser = {
 	academicRank: "Professor IV",
 	avatarUrl: null,
 	isActive: true,
+	hasCompletedOnboarding: true,
 };
 
 describe("deriveProposalState", () => {
@@ -156,7 +159,7 @@ describe("deriveProposalState", () => {
 			mockFacultyUser,
 		);
 		expect(approvedResult.state).toBe("WAIT");
-		expect(approvedResult.nextTransition).toBe("Signed approval document");
+		expect(approvedResult.nextTransition).toBe("Signed documents");
 
 		const rejectedResult = deriveProposalState(
 			{ status: "Rejected" as const, bypassedRetChair: false },
@@ -187,25 +190,25 @@ describe("deriveProjectState", () => {
 		expect(result.owner).toBe("Director/Admin");
 	});
 
-	it("should return WAIT state when Approved but missing MOA or schedule", () => {
+	it("should return WAIT state when Approved but missing signed documents or Special Order", () => {
 		const project = {
 			projectStatus: "Approved" as const,
-			moaId: null,
-			reportingSchedule: false,
+			hasInstitutionalScans: false,
+			hasSubmittedSpecialOrder: false,
 			leaderId: "user-faculty-123",
 		};
 		const result = deriveProjectState(project, mockFacultyUser);
 		expect(result.state).toBe("WAIT");
 		expect(result.owner).toBe("Director/Admin");
-		expect(result.reason).toContain("Valid MOA not assigned");
-		expect(result.reason).toContain("Report due dates not set");
+		expect(result.reason).toContain("Institutional approval");
+		expect(result.reason).toContain("Combined Special Order");
 	});
 
 	it("should return ACT state when Approved and all prerequisites met", () => {
 		const project = {
 			projectStatus: "Approved" as const,
-			moaId: "moa-id-123",
-			reportingSchedule: true,
+			hasInstitutionalScans: true,
+			hasSubmittedSpecialOrder: true,
 			leaderId: "user-faculty-123",
 		};
 		const result = deriveProjectState(project, mockFacultyUser);
@@ -222,9 +225,9 @@ describe("deriveProjectState", () => {
 		expect(result.state).toBe("WATCH");
 	});
 
-	it("should return ACT state for leader when Pending Closure", () => {
+	it("should return ACT state for leader when Pending Completion", () => {
 		const project = {
-			projectStatus: "Pending Closure" as const,
+			projectStatus: "Pending Completion" as const,
 			leaderId: "user-faculty-123",
 		};
 		const result = deriveProjectState(project, mockFacultyUser);
@@ -232,13 +235,17 @@ describe("deriveProjectState", () => {
 		expect(result.owner).toBe("You");
 	});
 
-	it("should return WATCH state for non-leaders when Pending Closure", () => {
+	it("should return ACT state for Director and WATCH state for non-leaders when Pending Completion", () => {
 		const project = {
-			projectStatus: "Pending Closure" as const,
+			projectStatus: "Pending Completion" as const,
 			leaderId: "user-faculty-123",
 		};
-		const result = deriveProjectState(project, mockDirectorUser);
-		expect(result.state).toBe("WATCH");
-		expect(result.owner).toBe("Director/Admin");
+		const directorResult = deriveProjectState(project, mockDirectorUser);
+		expect(directorResult.state).toBe("ACT");
+		expect(directorResult.owner).toBe("You");
+
+		const chairResult = deriveProjectState(project, mockRtChairUser);
+		expect(chairResult.state).toBe("WATCH");
+		expect(chairResult.owner).toBe("Director/Admin");
 	});
 });

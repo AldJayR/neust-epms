@@ -82,15 +82,15 @@ describe("cron external boundary", () => {
 			validUntil: new Date("2020-01-01T00:00:00.000Z"),
 		};
 		const selectChains = [
-			mockSelectChain([oldMoa]),
-			mockSelectChain([]),
 			mockSelectChain([{ userId: "director-1" }]),
+			mockSelectChain([]),
+			mockSelectChain([oldMoa]),
 		];
 		let selectIndex = 0;
 		let expiredMoaCondition: unknown;
 		vi.mocked(db.select).mockImplementation(() => {
 			const chain = selectChains[selectIndex++];
-			if (selectIndex === 1) {
+			if (selectIndex === 3) {
 				chain.where = vi.fn((condition: unknown) => {
 					expiredMoaCondition = condition;
 					return chain;

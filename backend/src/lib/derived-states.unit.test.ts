@@ -60,7 +60,7 @@ describe("deriveProposalState", () => {
 		expect(result).toMatchObject({
 			state: "ACT",
 			owner: "You",
-			nextTransition: "Upload signed approval document",
+			nextTransition: "Upload signed documents",
 		});
 	});
 
@@ -82,19 +82,23 @@ describe("deriveProposalState", () => {
 describe("deriveProjectState", () => {
 	it("reports every activation blocker", () => {
 		const result = deriveProjectState(
-			{ projectStatus: PROJECT_STATUS.APPROVED, moaId: null, reportingSchedule: false },
+			{
+				projectStatus: PROJECT_STATUS.APPROVED,
+				hasInstitutionalScans: false,
+				hasSubmittedSpecialOrder: false,
+			},
 			user,
 		);
 
 		expect(result).toMatchObject({ state: "WAIT", owner: "Director/Admin" });
-		expect(result.reason).toContain("Valid MOA not assigned");
-		expect(result.reason).toContain("Report due dates not set");
+		expect(result.reason).toContain("Institutional approval");
+		expect(result.reason).toContain("Combined Special Order");
 	});
 
-	it("assigns pending closure action to the project leader only", () => {
+	it("assigns pending completion action to the project leader", () => {
 		const result = deriveProjectState(
 			{
-				projectStatus: PROJECT_STATUS.PENDING_CLOSURE,
+				projectStatus: PROJECT_STATUS.PENDING_COMPLETION,
 				leaderId: user.userId,
 			},
 			user,

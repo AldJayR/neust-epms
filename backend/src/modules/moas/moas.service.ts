@@ -21,7 +21,11 @@ import { getMoaValidityStatus } from "@/lib/moa-validity.js";
 import { buildProposalScopeClause } from "@/lib/scope-helpers.js";
 import { supabase } from "@/lib/supabase.js";
 import { type AuthUser, ROLE_NAMES } from "@/lib/types.js";
-import { isPdfFile, sanitizeFilename } from "@/services/file.service.js";
+import {
+	isPdfFile,
+	PDF_CONTENT_TYPE,
+	sanitizeFilename,
+} from "@/services/file.service.js";
 import { hashFileSha256 } from "@/services/file-integrity.service.js";
 import { syncProjectsToMoa } from "./moa-project-sync.service.js";
 
@@ -358,7 +362,7 @@ export async function uploadMoaDocument(
 	const { error: uploadError } = await supabase.storage
 		.from("documents")
 		.upload(storagePath, file, {
-			contentType: file.type,
+			contentType: PDF_CONTENT_TYPE,
 			upsert: false,
 		});
 

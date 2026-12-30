@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+	getAvatarContentType,
 	getAvatarExtension,
 	getProposalDocumentFilename,
 	isPdfFile,
+	PDF_CONTENT_TYPE,
 	sanitizeFilename,
 } from "./file.service.js";
 
@@ -61,6 +63,29 @@ describe("isPdfFile", () => {
 		expect(
 			await isPdfFile(file([0x89, 0x50, 0x4e, 0x47, 0x0d], "application/pdf")),
 		).toBe(false);
+	});
+
+	it("rejects a non-PDF MIME type such as text/html even with a .pdf filename and PDF header", async () => {
+		expect(
+			await isPdfFile(
+				file([0x25, 0x50, 0x44, 0x46, 0x2d], "text/html", "spoofed.pdf"),
+			),
+		).toBe(false);
+	});
+
+	it("accepts a .pdf filename with empty MIME and valid PDF magic bytes", async () => {
+		expect(
+			await isPdfFile(file([0x25, 0x50, 0x44, 0x46, 0x2d], "", "report.pdf")),
+		).toBe(true);
+	});
+});
+
+describe("canonical content types", () => {
+	it("maps verified avatar extensions and PDFs to canonical MIME types", () => {
+		expect(PDF_CONTENT_TYPE).toBe("application/pdf");
+		expect(getAvatarContentType("jpg")).toBe("image/jpeg");
+		expect(getAvatarContentType("png")).toBe("image/png");
+		expect(getAvatarContentType("webp")).toBe("image/webp");
 	});
 });
 

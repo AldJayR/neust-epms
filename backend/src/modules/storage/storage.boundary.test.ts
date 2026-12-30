@@ -115,13 +115,19 @@ describe("Supabase Storage boundary", () => {
 			});
 
 		const file = new File(["%PDF-1.4\n"], "Proposal File.pdf", {
-			type: "application/pdf",
+			type: "text/html",
 		});
 
 		await expect(
 			uploadProposalDocument(MOCK_USERS.faculty, proposalId, file, "127.0.0.1"),
 		).rejects.toBe(insertFailure);
-		expect(storageBucket.upload).toHaveBeenCalledOnce();
+		expect(storageBucket.upload).toHaveBeenCalledWith(
+			expect.stringMatching(
+				new RegExp(`^proposals/${proposalId}/[0-9a-f-]{36}_`),
+			),
+			file,
+			{ contentType: "application/pdf", upsert: false },
+		);
 		expect(storageBucket.remove).toHaveBeenCalledWith([
 			expect.stringMatching(
 				new RegExp(`^proposals/${proposalId}/[0-9a-f-]{36}_`),
